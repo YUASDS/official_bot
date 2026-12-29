@@ -59,9 +59,7 @@ class BattleSpellsMixin:
         ):
             return (cost_line, self._end_san_zero())
 
-        monster_action = self.monster.get_action(self.current_turn)
-
-        # 对抗法术：法术技能 vs 怪物技能
+        # 对抗法术使用怪物当前意志，计入环境和战斗内的意志修正。
         if spell.get("对抗"):
             player_skill = max(
                 1,
@@ -69,8 +67,8 @@ class BattleSpellsMixin:
                     spell.get("learn_skill", "智力"), 25
                 ),
             )
-            monster_skill = monster_action["skill"]
-            confrontation = ConfrontationRoll(player_skill, monster_skill)
+            monster_will = max(1, self._get_monster_modified("意志", 50))
+            confrontation = ConfrontationRoll(player_skill, monster_will)
             roll_desc = self._check_section(
                 spell["name"],
                 [
@@ -83,7 +81,7 @@ class BattleSpellsMixin:
                     ),
                     self._check_row(
                         self.monster.名字,
-                        "抵抗",
+                        "意志抵抗",
                         confrontation.dice2,
                         confrontation.skill2,
                         confrontation.level2,
@@ -96,7 +94,7 @@ class BattleSpellsMixin:
                 fail_text = t("spell.cast_fail", mp=mp_cost, san=san_cost or 0)
                 return (
                     roll_desc,
-                    self._exchange([monster_action["counterattack"]], [fail_text]),
+                    self._exchange([], [fail_text]),
                     self._end_turn(),
                 )
         else:

@@ -118,7 +118,7 @@ def _cleanup_after_test():
     for qq in (
         "test_b4_dot", "test_b4_dotm", "test_b4_dotcast", "test_b4_attr",
         "test_b4_attrb", "test_b4_attrp", "test_b4_san", "test_b4_sancast",
-        "test_b4_zero", "test_b4_monatk", "test_b4_aiturn",
+        "test_b4_zero", "test_b4_monatk", "test_b4_aiturn", "test_b4_will",
     ):
         investigator_repo.delete_by_qq(qq)
 
@@ -323,6 +323,33 @@ def test_player_cast_san_no_self_damage(monkeypatch):
     assert text, "应返回兜底文案"
     assert monster_text == ""
     _clean("test_b4_sancast")
+
+
+@pytest.mark.parametrize(
+    ("mid", "env_will", "temp_will", "target", "damage"),
+    [
+        ("79", 0, 0, 45, 5),   # 终局镜我：27/45 普通成功，同级施法者胜
+        ("1", 10, -4, 56, 0),  # 仆从：27/(50+10-4) 困难成功，抵抗法术
+    ],
+)
+def test_wither_vs_monster_will(monkeypatch, mid, env_will, temp_will, target, damage):
+    bs = _make_battle("test_b4_will", "Wither", mid)
+    bs.investigator.add_spell("s001")
+    bs.investigator.set_skill("智力", 80)
+    bs.set_environment({"怪物": {"意志": env_will, "格斗": 20}})
+    bs._apply_monster_attr_mod("意志", temp_will)
+    rolls = iter((50, 27))
+    monkeypatch.setattr(spells_mod.ConfrontationRoll, "_roll_d100", lambda self: next(rolls))
+    monkeypatch.setattr(spells_mod, "roll_dice", lambda dice: ("2d6", 5))
+    hp, mp = bs.hp_record["mon"], bs.mp
+
+    check, _, _ = bs.execute_action("施法s001")
+
+    assert "枯萎术" in check and "50 / 80" in check
+    assert "意志抵抗" in check and f"27 / {target}" in check
+    assert bs.hp_record["mon"] == hp - damage
+    assert bs.mp == mp - 2
+    assert bs.current_turn == "mon"
 
 
 # --- 无新效果法术零回归 ---
